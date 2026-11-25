@@ -124,19 +124,16 @@ python scripts/evaluate_skill_routing.py --validate-only --strict
 
 | 角色 | 默认 | 升级条件 |
 | --- | --- | --- |
-| `总控 / CEO` | `gpt-5.6-terra` + `high` | 资金、上线、生产恢复、跨角色最终 go/no-go：Sol/xhigh |
-| `架构 / CTO` | `gpt-5.6-sol` + `high` | 实盘架构、事故根因、DB/并发/安全、不可逆方案：xhigh |
-| `开发负责人 / Dev Lead` | `gpt-5.6-terra` + `high` | 资金、账本、PnL/fee、并发、重复返工：Sol/xhigh |
-| `QA`、`运维`、`DBA`、内容与治理 owner | `gpt-5.6-terra` + `high` | 关键门禁、生产/数据风险、高风险公开声明：Sol/xhigh |
+| 长期角色窗口（含开发负责人 / Dev Lead） | `inherit`，沿用用户选定的模型与思考档 | 高风险保持负责人和独立门禁 |
 
 `开发执行 subagent` 是当前开发窗口内一次性 worker，不写入角色台账、不长期复用：
 
 | Executor tier | 模型 | 边界 |
 | --- | --- | --- |
-| `mechanical` | `gpt-5.6-luna` + `high` | 单文件、规格和测试明确、无业务判断 |
-| `bounded` | `gpt-5.6-luna` + `high` | 边界清楚、有限语义、可独立验证 |
-| `semantic` | `gpt-5.6-terra` + `high` | 跨少量相关文件，需要业务语义 |
-| `high-risk` | `gpt-5.6-sol` + `xhigh` | 由 Dev Lead 亲自处理，不下放廉价 executor |
+| `mechanical` | 当前可用 Luna 档 | 单文件、规格和测试明确、无业务判断 |
+| `bounded` | 当前可用 Luna 档 | 边界清楚、有限语义、可独立验证 |
+| `semantic` | 当前可用 Terra 档 | 跨少量相关文件，需要业务语义 |
+| `high-risk` | 继承窗口选择 | 由 Dev Lead 亲自处理，不下放廉价 executor |
 
 `Spark Opportunity Lane` 不是稳定第五级。Spark 当前可用且独立预览额度有剩余时，mechanical/bounded executor 可用 `gpt-5.3-codex-spark` + `high`；通过 `--prefer-spark --spark-available` 显式启用，未确认可用时回退 Luna。它不承担 owner、跨文件集成、最终 QA、critical/high-risk 或长上下文任务，并且任务卡必须显式运行验证命令。
 
@@ -163,7 +160,7 @@ Token Budget Profile 控制 prompt 体积：`compact` 用于 tiny/small 和普�
 | Skill 架构、Token/命中与插件治理 | `技能维护` + [`skill-system-governance`](skills/skill-system-governance/SKILL.md)：自动先跑只读审计，允许 `no-change`，只有证据和授权齐全才做最小修复 |
 | 知识与交付 | 知识库、文档/交付角色按边界处理 |
 
-浏览器能力从 Codex Desktop `2026-06-11` 发布版本起作为最低能力门槛，并且必须在当前任务中实际检测到 Browser/Chrome 插件；完整路由和旧版降级见 [docs/browser-automation.md](docs/browser-automation.md)。
+浏览器按当前会话工具（如 cua_repl）实际暴露的操作、账号和登录态选择，详见 [docs/browser-automation.md](docs/browser-automation.md)。
 
 内容分支保留三道明确门禁：
 

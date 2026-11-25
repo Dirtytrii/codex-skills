@@ -4,48 +4,24 @@ Read this file only when selecting, overriding, or auditing a role model. These 
 
 ## Durable Windows
 
-| Role | Default | Escalate |
-| --- | --- | --- |
-| 总控 / CEO | `gpt-5.6-terra` + `high` | Funds, launch, production recovery, or final cross-role go/no-go: Sol/xhigh. |
-| 架构 / CTO | `gpt-5.6-sol` + `high` | Live architecture, incident root cause, DB/concurrency/security, irreversible design: xhigh. |
-| 开发负责人 | `gpt-5.6-terra` + `high` | Funds, ledger, PnL/fee, concurrency, repeated failed correction: Sol/xhigh. |
-| QA | `gpt-5.6-terra` + `high` | Critical PR, adversarial release gate, production readiness: Sol/xhigh. |
-| 运维 / DBA | `gpt-5.6-terra` + `high` | Deploy/restart/rollback/incident, DDL/cleanup/recovery/data risk: Sol/xhigh. |
-| 内容主编 / 知识库 / 技能维护 / 文档 | `gpt-5.6-terra` + `high` | High-risk public claims or cross-role irreversible decisions: Sol/xhigh. |
-
-Automatic routes intentionally stop at `xhigh`. Some current Codex surfaces may expose `Max` or `Ultra` for eligible models/accounts; never auto-select them. Use one only after explicit user choice, current-surface availability confirmation, and a representative eval showing that the added cost improves the target task.
-
-## Reasoning Effort Eval Gate
-
-`high` is the current operational baseline, not proof that every task needs it. Before lowering a durable default, compare the current route with one lower supported reasoning level on the same representative tasks and prompt contract.
-
-Record completion correctness, required validation, tool calls, retries, correction loops, output tokens, and latency when available. Change the default only when the lower level preserves completion and safety across the representative set; keep `xhigh` for the explicit escalation conditions above. Do not raise or lower reasoning from intuition alone.
+The model and reasoning fields are `inherit`: keep the user's current selection when creating or resuming a role. Omit model and effort overrides in the host API. Critical work stays with its owner and requires independent gates.
 
 ## One-Shot Development Executors
 
-| Tier | Model | Boundary |
-| --- | --- | --- |
-| `mechanical` | `gpt-5.6-luna` + `high` | One deterministic file/change, complete spec, explicit test. |
-| `bounded` | `gpt-5.6-luna` + `high` | Narrow semantic task with clear file ownership and independent validation. |
-| `semantic` | `gpt-5.6-terra` + `high` | Limited business semantics or a few related files; Dev Lead still integrates. |
-| `high-risk` | `gpt-5.6-sol` + `xhigh` | Not delegated to a cheap worker; Dev Lead owns it directly. |
-
-Use `--executor-tier mechanical|bounded|semantic|high-risk`. The worker is an in-window one-shot subagent, not a durable role thread.
-
-This matrix uses Luna as the stable cost-sensitive lane. OpenAI describes it for high-volume, cost-sensitive workloads; product-surface availability and membership-credit accounting are separate concerns and must be checked at runtime. Source: [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna).
+At dispatch, use the host's available worker models. Pass the eligible IDs in preference order via repeatable `--available-model`. Mechanical and bounded leaves prefer the available Luna family; semantic leaves prefer Terra. With no matching candidate, inherit. With no list, the card instructs the sender to resolve at dispatch. Only pass a supported effort and report what ran.
 
 ## Delegation Contract
 
 Use `--delegation-policy auto|forbidden|optional|required` on development cards:
 
 - `forbidden`: Dev Lead implements directly. Task-specific “no subagent”, critical/extreme risk, and `high-risk` tier override generic cost-saving advice.
-- `optional`: a serial Dev Lead may delegate only when it can isolate one short leaf task with an exact write scope, validation, and STOP gate. If it does not delegate, report why.
+- `optional`: a serial Dev Lead may delegate only when it can isolate one short leaf task with an exact write scope, validation, and STOP gate.
 - `required`: at least one eligible one-shot executor must be used. Explicit mechanical/bounded/semantic tiers and any parallel profile require this policy; fail closed if no eligible leaf exists.
 - `auto`: resolves to the three rules above and prints the effective policy in the prompt.
 
 Long-running means the work is likely to cross the current interaction/context boundary or includes slow staged validation. It triggers task cards, checkpoints, commits, or compressed handoff; duration alone never makes work delegable or parallel.
 
-Generating a card does not create a worker. The Dev Lead must explicitly create the one-shot subagent with the recommended model/thinking when the runtime supports overrides. Every development callback reports whether delegation happened, actual model/thinking, task-card or evidence handle, retries/rework, and Dev Lead revalidation. Model availability is checked at execution time; substitutions are recorded rather than silently assumed.
+Generating a card does not create a worker. The Dev Lead must explicitly create the one-shot subagent with the recommended model/thinking when the runtime supports overrides. Report actual worker model, task card, rework and owner revalidation when a worker ran. Model availability is checked at execution time; substitutions are recorded rather than silently assumed.
 
 ## Isolated Assets Under A High-Risk Parent
 

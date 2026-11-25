@@ -75,7 +75,7 @@ class PromptContractTests(unittest.TestCase):
                 "--read-first", "approved-card.md", "--validation", "check docs",
                 "--exit-condition", "范围或验证不符立即 STOP"]
         text = renderer.build_prompt(renderer.parse_args(base))
-        self.assertIn("model：gpt-5.6-luna", text)
+        self.assertIn("运行时选择可用 luna 档", text)
         self.assertIn("owner-gates：retained", text)
         self.assertEqual(self.errors(text), [])
         for extra in (["--risk", "critical"], ["--loop-depth", "L3"],
@@ -85,6 +85,31 @@ class PromptContractTests(unittest.TestCase):
                       ["--allow", "docs/../app.md"], ["--allow", "docs/*.md"]):
             with self.subTest(extra=extra), self.assertRaises(ValueError):
                 renderer.build_prompt(renderer.parse_args(base + extra))
+
+    def test_small_owner_inherits_and_keeps_scope(self):
+        card = self.prompt("--task-size", "small", "--allow", "app.py", "--validation", "check app.py",
+                           "--return-requirements", "report the checksum")
+        self.assertEqual(self.errors(card), [])
+        for item in ("model：inherit", "thinking：inherit", "app.py", "check app.py", "report the checksum"):
+            self.assertIn(item, card)
+        self.assertNotIn("执行器使用回传（开发必填）", card)
+        self.assertTrue(self.errors(card.replace("任务规模：small", "任务规模：large")))
+
+    def test_short_callback_needs_evidence_and_required_skill_accounting(self):
+        with tempfile.TemporaryDirectory() as temp:
+            callback = Path(temp) / "callback.md"
+            text = "压缩回调：\n当前状态：完成\n证据链接/文件/命令：pytest 成功\n下一回流对象：架构\n"
+            callback.write_text(text, encoding="utf-8")
+            self.assertEqual(validator.validate_callback(callback, set(), small_owner=True).errors, [])
+            self.assertTrue(validator.validate_callback(callback, set()).errors)
+            self.assertTrue(validator.validate_callback(callback, {"required"}, small_owner=True).errors)
+            callback.write_text(text.replace("pytest 成功", ""), encoding="utf-8")
+            self.assertTrue(validator.validate_callback(callback, set(), small_owner=True).errors)
+
+    def test_executor_uses_supplied_availability(self):
+        base = ["--executor-tier", "bounded", "--available-model", "gpt-6.2-sol"]
+        self.assertIn("model：inherit", self.prompt(*base))
+        self.assertIn("model：gpt-6-luna", self.prompt(*base, "--available-model", "gpt-6-luna"))
 
     def test_l3_gates_survive_every_display_profile(self):
         for risk, depth, profile in itertools.product(("normal", "critical", "extreme"),
