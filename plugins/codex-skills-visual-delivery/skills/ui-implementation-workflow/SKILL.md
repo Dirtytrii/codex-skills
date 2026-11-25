@@ -7,6 +7,10 @@ description: Implement or redesign project UI and verify it with responsive scre
 
 Use this workflow before substantial UI code. Preserve the existing project system unless the task explicitly authorizes a redesign.
 
+## Localized fixes
+
+For a defect confined to one component and viewport, reproduce it at the reported width, apply the smallest fix, then repeat the interaction and capture fresh evidence there. Return the changed file, viewport and result. This completes the localized workflow. If the change affects shared layout, breakpoints or the whole page, use the full workflow below and include the reported width alongside the representative widths.
+
 ## 1. Classify And Audit
 
 Choose one primary page type: `marketing`, `brand`, `portfolio`, `content`, `auth`, `dashboard`, `list`, `detail`, `form`, `settings`, or `mobile`.
@@ -88,7 +92,7 @@ Keep state behavior and real workflows working before decorative effects. Use on
 
 ## 6. Render, Compare, Repair
 
-Load `$browser-automation-router`. Start the application and capture stable screenshots at:
+When the browser or account choice is unclear, load `$browser-automation-router`. Start the application and capture stable screenshots at:
 
 - `1440px` desktop;
 - `768px` tablet;
