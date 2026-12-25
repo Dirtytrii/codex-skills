@@ -15,13 +15,13 @@ At dispatch, use the host's available worker models. Pass the eligible IDs in pr
 Use `--delegation-policy auto|forbidden|optional|required` on development cards:
 
 - `forbidden`: Dev Lead implements directly. Task-specific “no subagent”, critical/extreme risk, and `high-risk` tier override generic cost-saving advice.
-- `optional`: a serial Dev Lead may delegate only when it can isolate one short leaf task with an exact write scope, validation, and STOP gate.
-- `required`: at least one eligible one-shot executor must be used. Explicit mechanical/bounded/semantic tiers and any parallel profile require this policy; fail closed if no eligible leaf exists.
+- `optional`: the Dev Lead may work alone or, when authorized, delegate each isolated leaf task with an exact write scope, validation, and STOP gate.
+- `required`: at least one eligible one-shot executor must be used. Use for explicit delegation requirements or an assigned mechanical/bounded/semantic executor card; fail closed if no eligible leaf exists.
 - `auto`: resolves to the three rules above and prints the effective policy in the prompt.
 
 Long-running means the work is likely to cross the current interaction/context boundary or includes slow staged validation. It triggers task cards, checkpoints, commits, or compressed handoff; duration alone never makes work delegable or parallel.
 
-Generating a card does not create a worker. The Dev Lead must explicitly create the one-shot subagent with the recommended model/thinking when the runtime supports overrides. Report actual worker model, task card, rework and owner revalidation when a worker ran. Model availability is checked at execution time; substitutions are recorded rather than silently assumed.
+Generating a card does not create a worker. Only create a worker when authorized and selected. Respect host restrictions on delegation and model overrides. Report actual worker model, task card, rework and owner revalidation when a worker ran. Model availability is checked at execution time; substitutions are recorded rather than silently assumed.
 
 ## Isolated Assets Under A High-Risk Parent
 
@@ -48,7 +48,7 @@ Use `--prefer-spark --spark-available`. Without confirmed availability, the gene
 
 Default: `serial`, one worker.
 
-Parallel work is allowed only when each task has disjoint file/surface ownership, no shared evolving state, and independent validation. Two workers are the normal ceiling. Three to five workers require an explicit profile and are justified only by genuinely independent work, not by task size or duration alone. Parallel always requires `--delegation-policy required`.
+Parallel work is allowed only when each task has disjoint file/surface ownership, no shared evolving state, and independent validation. Two workers are the normal ceiling. Three to five workers require an explicit profile and are justified only by genuinely independent work, not by task size or duration alone. A parallel plan allows the lead to work alone. Specify `--delegation-policy required` only for explicit delegation requirements.
 
 ```bash
 python scripts/prepare_role_window.py \

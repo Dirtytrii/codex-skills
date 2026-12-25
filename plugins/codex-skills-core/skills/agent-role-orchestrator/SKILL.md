@@ -115,7 +115,7 @@ Load `references/planning-contract.md` only when designing or auditing this hand
 
 ## Entry Guard And Registry Rule
 
-For CEO, architecture, multi-role, dispatch, callback, or registry work:
+Use this entry guard for explicit CEO or architect role assignments, multi-role coordination, role windows, dispatch, callbacks or role registry changes. Ordinary architecture questions, code explanations and single-window implementation do not trigger orchestration.
 
 1. Read this installed skill.
 2. Read project `.codex/role-windows.md` when a project is known.
@@ -128,7 +128,7 @@ The ledger must track role, status, thread id, source window, responsibility, ne
 
 Load `references/model-routing.md` only when selecting, overriding, or auditing a model. `render_role_prompt.py` is the executable source for current defaults, executor tiers, the optional Spark lane, and escalation rules; do not copy that changing matrix into hand-written prompts.
 
-Keep the ownership invariant: `开发负责人 / Dev Lead` owns decomposition, integration, correction, final validation, and commit. `开发执行 subagent` is an in-window one-shot worker for one narrow, independently verifiable task; it is not a durable role or ledger entry. Use `--delegation-policy auto|forbidden|optional|required`: task-specific no-subagent text and critical/high-risk work resolve to `forbidden`; an ordinary serial Dev Lead resolves to `optional`; an explicit executor tier or parallel profile resolves to `required`. Long duration changes checkpointing, not delegation eligibility. Parallel workers additionally require disjoint write scope, no shared evolving state, and independent validation. When delegation or rework occurs, record the actual model, card, retries and owner revalidation. User selection and actual availability override recommendations and must be recorded.
+Keep the ownership invariant: `开发负责人 / Dev Lead` owns decomposition, integration, correction, final validation, and commit. `开发执行 subagent` is an in-window one-shot worker for one narrow, independently verifiable task; it is not a durable role or ledger entry. Use `--delegation-policy auto|forbidden|optional|required`: task-specific no-subagent text and critical/high-risk work resolve to `forbidden`; a Dev Lead defaults to `optional` even with a parallel plan. Delegate only when the host permits it and isolation or independent work justifies it. Use `required` for explicitly mandated delegation or an already assigned executor card. Long duration changes checkpointing, not delegation eligibility. Parallel workers additionally require disjoint write scope, no shared evolving state, and independent validation. When delegation or rework occurs, record the actual model, card, retries and owner revalidation. User selection and actual availability override recommendations and must be recorded.
 
 ## Token Budget Profile Rule
 

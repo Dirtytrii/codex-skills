@@ -343,10 +343,7 @@ def effective_delegation_policy(
         or args.executor_tier == "high-risk"
     ):
         return "forbidden"
-    if (
-        args.execution_profile == "parallel"
-        or args.executor_tier in ONE_SHOT_EXECUTOR_TIERS
-    ):
+    if args.executor_tier in ONE_SHOT_EXECUTOR_TIERS:
         return "required"
     return "optional"
 
@@ -423,14 +420,8 @@ def validate_delegation_contract(
         one_shot_executor or args.execution_profile == "parallel"
     ):
         raise ValueError("delegation-policy forbidden requires owner/high-risk tier and serial execution")
-    if policy == "optional" and (
-        one_shot_executor or args.execution_profile == "parallel"
-    ):
-        raise ValueError("delegation-policy optional is only valid for a serial Dev Lead owner")
     if policy == "required" and args.executor_tier == "high-risk":
         raise ValueError("high-risk development is owner work and cannot require delegation")
-    if args.execution_profile == "parallel" and policy != "required":
-        raise ValueError("parallel execution-profile requires delegation-policy required")
 
 
 def default_forbidden(role: str, task_size: str = "medium") -> str:
@@ -480,13 +471,13 @@ def role_execution_guidance(
     if policy == "required":
         return common + """- 必须派发至少一个单一、短小、边界明确且可独立验证的一次性 executor；无合格叶子任务立即回流。
 - 路由：从当前可用清单选 mechanical/bounded 的 Luna 档或 semantic 的 Terra 档；无法确认时继承。
-- 生成任务卡不等于已派发；创建 subagent 时必须显式传入 model/thinking，替代时回传实际模型和原因。
+- 生成任务卡不等于已派发；仅在宿主允许且获授权时显式传入 model/thinking，替代时回传实际模型和原因。
 - 任务卡带基线、白名单、禁止范围、验收、预期结果和 STOP；Dev Lead 负责整合、复验、提交。
 - 耗时长本身不是派发或并行理由。
 """
-    return common + """- Dev Lead 可自行判断是否派发；仅可下放单一、短小、边界明确且可独立验证的叶子任务。
+    return common + """- Dev Lead 可自行判断是否派发，遵守用户与宿主授权。优先考虑独立验收、上下文隔离与并行收益，可自行完成。仅可下放单一、短小、边界明确且可独立验证的叶子任务。
 - 路由：从当前可用清单选 mechanical/bounded 的 Luna 档或 semantic 的 Terra 档；无法确认时继承。
-- 生成任务卡不等于已派发；创建 subagent 时显式传入 model/thinking，替代时回传实际模型和原因。
+- 生成任务卡不等于已派发；仅在宿主允许且获授权时显式传入 model/thinking，替代时回传实际模型和原因。
 - 任务卡带基线、白名单、禁止范围、验收和 STOP；Dev Lead 负责整合、复验、提交。
 - 耗时长只触发任务卡、检查点、提交或压缩交接，不自动触发 subagent；live/资金/并发/账本、PnL/fee 不得下放。
 """
@@ -518,8 +509,11 @@ def execution_profile_guidance(role: str, args: argparse.Namespace) -> str:
 - worker-count：1
 - {detail}
 """
+    choice = ("可自行完成，worker-count 为可选并行计划。实际派发时逐项验证互斥范围和独立验收。"
+              if args.delegation_effective_policy == "optional" else "按明确委派要求执行，缺少合格任务时回报。")
     return f"""执行拓扑：
 - execution-profile：parallel
+- {choice}
 - worker-count：{args.worker_count}
 - 范围互斥证据：{args.disjoint_scope}
 - 独立验证证据：{args.independent_validation}
@@ -1137,7 +1131,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         choices=["auto", "forbidden", "optional", "required"],
         help=(
             "Development subagent contract. auto resolves to forbidden for high-risk or explicit no-subagent work, "
-            "required for one-shot/parallel execution, and optional for an ordinary serial Dev Lead."
+            "required for assigned one-shot executors, and optional for a serial or parallel Dev Lead."
         ),
     )
     parser.add_argument("--execution-profile", default="serial", choices=["serial", "parallel"], help="Development topology. Parallel is fail-closed and requires disjoint scope plus independent validation.")

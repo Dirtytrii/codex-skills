@@ -36,6 +36,18 @@ class PromptContractTests(unittest.TestCase):
             path.write_text(text, encoding="utf-8")
             return validator.validate_prompt(path).errors
 
+    def test_parallel_plan_allows_owner_execution_but_preserves_isolation(self):
+        args = ("--execution-profile", "parallel", "--worker-count", "2",
+                "--disjoint-scope", "paths-a-b", "--independent-validation", "tests-a-b")
+        for policy in ("auto", "optional", "required"):
+            text = self.prompt(*args, "--delegation-policy", policy)
+            self.assertFalse(self.errors(text))
+            self.assertEqual("必须派发至少一个" in text, policy == "required")
+            for field in ("paths-a-b", "tests-a-b"):
+                self.assertTrue(self.errors(text.replace(field, "待确认")))
+        with self.assertRaises(ValueError):
+            self.prompt(*args, "--delegation-policy", "forbidden")
+
     def test_executor_does_not_inherit_owner_closure(self):
         for tier, profile in itertools.product(("mechanical", "bounded", "semantic"),
                                                ("auto", "compact", "standard", "full")):

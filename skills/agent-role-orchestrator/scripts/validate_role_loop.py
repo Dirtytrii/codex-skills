@@ -365,8 +365,14 @@ def validate_prompt(path: Path) -> CheckResult:
                 errors.append("delegation-policy forbidden conflicts with parallel execution")
             if "Dev Lead 可自行判断是否派发" in text or "必须派发至少一个" in text:
                 errors.append("delegation-policy forbidden conflicts with delegation guidance")
-        if delegation_policy == "optional" and "execution-profile：parallel" in text:
-            errors.append("delegation-policy optional conflicts with parallel execution")
+        if "execution-profile：parallel" in text:
+            if extract_field(text, "worker-count") not in {"2", "3", "4", "5"}:
+                errors.append("parallel plan requires 2-5 workers")
+            for field in ("范围互斥证据", "独立验证证据"):
+                if extract_field(text, field) in {"", "待确认", "无"}:
+                    errors.append(f"parallel plan lacks {field}")
+        if delegation_policy == "optional" and "必须派发至少一个" in text:
+            errors.append("optional delegation conflicts with mandatory dispatch")
         if delegation_policy == "required" and "本任务禁止派发开发执行 subagent" in text:
             errors.append("delegation-policy required conflicts with no-subagent guidance")
 

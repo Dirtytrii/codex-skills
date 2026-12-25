@@ -98,7 +98,8 @@ def test_project_role_file_bootstrap() -> None:
         agents_text = agents.read_text(encoding="utf-8")
         ledger_text = ledger.read_text(encoding="utf-8")
         assert "BEGIN agent-role-orchestrator entry rule" in agents_text
-        assert "总控/架构/多角色/派发/回调/台账类任务必须先使用 agent-role-orchestrator" in agents_text
+        assert "普通架构分析、代码解释和单窗口实现可直接处理" in agents_text
+        assert "启用角色编排时，先读取" in agents_text
         machine_path_fragment = "\\".join(["C:", "Users"]) + "\\"
         assert machine_path_fragment not in agents_text
         assert "已安装的 agent-role-orchestrator/SKILL.md" in agents_text
@@ -1266,7 +1267,12 @@ def test_render_prompt_rejects_unsafe_parallel_worker_fanout() -> None:
     )
     assert "execution-profile：parallel" in accepted.stdout
     assert "worker-count：3" in accepted.stdout
-    assert "delegation-policy：required" in accepted.stdout
+    assert "delegation-policy：optional" in accepted.stdout
+    assert "可自行完成" in accepted.stdout
+    assert "必须派发至少一个" not in accepted.stdout
+    mandated = run([*accepted.args, "--delegation-policy", "required"])
+    assert "delegation-policy：required" in mandated.stdout
+    assert "必须派发至少一个" in mandated.stdout
     assert "默认串行" not in accepted.stdout
 
 
