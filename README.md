@@ -137,7 +137,7 @@ python scripts/evaluate_skill_routing.py --validate-only --strict
 
 `Spark Opportunity Lane` 不是稳定第五级。Spark 当前可用且独立预览额度有剩余时，mechanical/bounded executor 可用 `gpt-5.3-codex-spark` + `high`；通过 `--prefer-spark --spark-available` 显式启用，未确认可用时回退 Luna。它不承担 owner、跨文件集成、最终 QA、critical/high-risk 或长上下文任务，并且任务卡必须显式运行验证命令。
 
-开发卡用 `--delegation-policy auto|forbidden|optional|required` 声明是否允许下放：具体任务中的“不派 subagent”和 critical/high-risk 自动收敛为 `forbidden`；普通串行 Dev Lead 为 `optional`；明确的一次性 executor 或并行为 `required`。`optional` 才由 Dev Lead 在边界内判断。生成任务卡不等于真正派发；创建 subagent 时要显式传入 model/thinking，并回传是否派发、实际模型、任务卡、重试和复验。具体禁止条件始终覆盖通用降本建议。
+开发卡用 `--delegation-policy auto|forbidden|optional|required` 声明是否允许下放：具体任务中的“不派 subagent”和 critical/high-risk 自动收敛为 `forbidden`；普通 Dev Lead 默认采用 `optional`，即使有并行计划，也可自行完成。明确要求委派或为已经分派的一次性 executor 制卡时用 `required`。生成任务卡不代表已经派发。仅在宿主允许且已获授权时指定 model/thinking，实际派发后回传实际模型、任务卡、重试和复验结果。具体禁止条件始终覆盖通用降本建议。
 
 默认串行。“耗时长”只触发任务卡、检查点、提交或压缩交接，不自动触发下放。并行必须同时满足互斥写集、无共享演进状态和独立验证；2-5 个 worker 只能显式使用 `--execution-profile parallel --worker-count N --disjoint-scope ... --independent-validation ...`，不会因为“任务很大”自动扩散。
 

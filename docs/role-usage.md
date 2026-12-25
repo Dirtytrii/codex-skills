@@ -304,11 +304,11 @@ python scripts/evaluate_skill_routing.py --observed /path/to/observed.jsonl --st
 - `架构 / CTO` 拆分后的代码实现。
 - `开发` 默认是 `开发负责人 / Dev Lead`：沿用窗口选择，负责拆解、整合、复验和提交。
 - `开发执行 subagent` 是开发负责人窗口内一次性 worker：纯机械单文件或边界清楚、可独立验证的有限语义任务用 当前可用 Luna 档；跨文件业务语义用 当前可用 Terra 档。不写入 `.codex/role-windows.md`，任务结束后关闭，不作为角色窗口复用。
-- 每张开发卡用 `--delegation-policy auto|forbidden|optional|required` 声明下放契约。`forbidden` 由 Dev Lead 亲自实现；`optional` 才允许 Dev Lead 在资格边界内自行判断；`required` 必须派至少一个合格叶子任务。生成任务卡不算派发，创建 subagent 时要显式传 model/thinking；具体“不派 subagent”和 critical/high-risk 自动覆盖通用降本建议。
+- 每张开发卡用 `--delegation-policy auto|forbidden|optional|required` 声明下放契约。`forbidden` 由 Dev Lead 亲自实现；`optional` 才允许 Dev Lead 在资格边界内自行判断；`required` 必须派至少一个合格叶子任务。生成任务卡不算派发，仅在宿主允许且已获授权时指定 model/thinking；具体“不派 subagent”和 critical/high-risk 自动覆盖通用降本建议。
 - 不要让低成本 subagent 独立承担长任务负责人、架构判断、跨文件整合、最终提交或完整上下文恢复；live/资金/并发/账本工作必须由 Dev Lead 使用 继承窗口选择 处理。
 - 开发全过程默认遵循第一性原理：先还原目标、事实、约束/不变量、最小可证伪假设、最小改动和验证证据，再动手实现。
 - 长任务定义为可能跨当前交互/上下文边界或包含慢速分阶段验证的工作；它只触发任务卡、检查点、提交或压缩交接，不自动触发 subagent。
-- 默认串行；并行要求互斥写集、无共享演进状态和独立验证。2-5 个 worker 必须显式 `parallel` + `required`，并通过 `--worker-count`、`--disjoint-scope` 和 `--independent-validation` fail-closed 校验。
+- 默认串行；并行要求互斥写集、无共享演进状态和独立验证。计划使用 2-5 个 worker 时必须显式选择 `parallel`，并通过 `--worker-count`、`--disjoint-scope` 和 `--independent-validation` fail-closed 校验。默认 `optional` 允许负责人自行完成，明确要求委派时才设为 `required`。
 - 实际派发、返工或风险升级时，回传相应证据、使用模型及负责人复验。
 - Spark 是独立额度机会通道，不是稳定第五级：仅在当前可用性已确认时，用 `--prefer-spark --spark-available` 把 mechanical/bounded 一次性 executor 路由到 `gpt-5.3-codex-spark` + `high`；否则回退 Luna。Spark 任务必须显式给出验证命令，不承担 owner、跨文件集成、最终 QA、critical/high-risk 或长上下文任务。
 - 前端/UI/PPT/社交卡/视频产物；纯前端或视觉保真任务默认先由 `UI/PPT` / `UI/Frontend` 加载 `ui-implementation-workflow`：选择单一页面类型，审计现有组件/Token/相邻页面。营销、品牌、作品集或内容页在现有系统不足时按需读取内置 `references/visual-direction.md`；后台、表单、列表和配置页不加载。`design-taste-frontend` 仅把旧调用转入这一 reference，不再启动第二套流程。旧审美偏好停用；用户或指定审核者对实际截图的明确反馈从空白基线写入 `.codex/ui-visual-review-signals.md`，先作为 raw 审核证据，不自动成为长期或跨项目偏好。完整记录参考站但每轮只激活 `small` 最多 1 份、`medium+` 最多 3 份职责互斥参考，先输出 UI implementation plan，再按结构 -> 数据/交互 -> 响应式 -> 字体/颜色 -> 装饰 -> 动效实现，局部修复按反馈视口验收，共享布局或整页在 1440/768/390 截图、修复并重截。效果不满意时只替换失败职责位；有预览图时再比较 CSS/组件、资产、Canvas/SVG、Three.js/WebGL、Lottie/视频或成熟库。
