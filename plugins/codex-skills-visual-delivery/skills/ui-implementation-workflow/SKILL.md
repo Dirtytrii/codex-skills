@@ -7,6 +7,10 @@ description: Implement or redesign project UI and verify it with responsive scre
 
 Use this workflow before substantial UI code. Preserve the existing project system unless the task explicitly authorizes a redesign.
 
+## Scope and approval
+
+Respect preview-only requests. For a new visual direction, inspect relevant references and obtain approval of a draft before changing production UI unless the user explicitly waives that step. Once approved, implement against the accepted design and verify the result without repeating approval. For routine changes using existing components, plan only the affected states and verify the relevant interactions and viewports. For shared layout changes include representative desktop, tablet and mobile checks. Keep project-specific memory and privacy requirements in force.
+
 ## Localized fixes
 
 For a defect confined to one component and viewport, reproduce it at the reported width, apply the smallest fix, then repeat the interaction and capture fresh evidence there. Return the changed file, viewport and result. This completes the localized workflow. If the change affects shared layout, breakpoints or the whole page, use the full workflow below and include the reported width alongside the representative widths.
@@ -46,7 +50,7 @@ Keep a reference ledger for every candidate inspected. Record `candidate`, `acti
 
 For a preview or visual reference, compare credible implementation routes before coding. Choose among CSS/components, manual or generated assets, Canvas/SVG, Three.js/WebGL, Lottie/video, or a proven library based on fidelity, interaction, and maintenance. Record the chosen route and visual verification evidence in the plan.
 
-Do not modify code until the plan is explicit. Include:
+For substantial new designs, cover the relevant decisions below. Reuse an approved plan:
 
 1. page type, purpose, audience, and primary workflow;
 2. existing project constraints, selected foundation, and visual-direction brief when applicable;
