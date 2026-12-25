@@ -21,7 +21,7 @@ Choose one primary page type: `marketing`, `brand`, `portfolio`, `content`, `aut
 
 Inspect the current stack, component library, routes, shared layout, tokens, typography, assets, and neighboring pages. For a redesign, record what must stay consistent and what is allowed to change.
 
-Start with no inherited aesthetic preference. Do not use old `design-taste-frontend` defaults or earlier taste/review history as design authority. Existing brand rules, accessibility requirements, tokens, and current-task constraints still apply.
+Follow current user and project instructions for approved design preferences. If none apply, start with no inherited aesthetic preference. Do not treat old `design-taste-frontend` defaults or raw review history as design authority. Existing brand rules, accessibility requirements, tokens, and current-task constraints still apply.
 
 Task-size shortcut:
 

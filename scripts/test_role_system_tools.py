@@ -1738,6 +1738,7 @@ def test_ui_implementation_workflow_is_bounded_and_visual() -> None:
         "Replace one role per iteration",
         "small` allows one switch round",
         "medium+` allows two switch rounds",
+        "Follow current user and project instructions for approved design preferences",
         "no inherited aesthetic preference",
         "references/visual-direction.md",
         "references/visual-review-signals.md",
