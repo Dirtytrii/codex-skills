@@ -16,8 +16,8 @@ AGENTS_END = "<!-- END agent-role-orchestrator entry rule -->"
 AGENTS_BLOCK = f"""{AGENTS_BEGIN}
 ## Agent Role Orchestrator Entry Rule
 
-- 总控/架构/多角色/派发/回调/台账类任务必须先使用 agent-role-orchestrator。
-- 执行前必须读取：
+- 仅在明确承担总控或架构角色、组织多角色协作、创建或复用角色窗口、派发、回调或维护角色台账时使用 agent-role-orchestrator。普通架构分析、代码解释和单窗口实现可直接处理，无需启动编排。
+- 启用角色编排时，先读取：
   - 已安装的 agent-role-orchestrator/SKILL.md（通常位于 `${{CODEX_HOME:-$HOME/.codex}}/skills/agent-role-orchestrator/SKILL.md` 或 Windows `%USERPROFILE%\\.codex\\skills\\agent-role-orchestrator\\SKILL.md`）
   - .codex/role-windows.md
 - 若未读取，不允许创建、继续或派发角色窗口；状态未知一律写“待确认”。

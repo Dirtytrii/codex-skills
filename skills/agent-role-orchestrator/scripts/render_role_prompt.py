@@ -122,50 +122,17 @@ def task_controls_guidance(args: argparse.Namespace, controls: TaskControls) -> 
     return "任务控制：\n" + "\n".join(lines) + "\n"
 
 
-def model_route(role: str, risk: str, executor_tier: str = "owner") -> ModelRoute:
-    if role == "总控":
-        if risk in {"critical", "extreme"}:
-            return ModelRoute("gpt-5.6-sol", "xhigh", "只用于资金、上线、生产恢复或跨角色最终 go/no-go；其余情况回到 Terra + high。")
-        return ModelRoute("gpt-5.6-terra", "high", "资金、上线、生产恢复或跨角色最终 go/no-go 升级到 gpt-5.6-sol + xhigh。")
-    if role == "架构":
-        if risk == "extreme":
-            return ModelRoute("gpt-5.6-sol", "xhigh", "仅限极难、信息高度冲突且 high 无法收敛的问题；不再虚构高于 xhigh 的思考档位。")
-        if risk in {"critical", "extreme"}:
-            return ModelRoute("gpt-5.6-sol", "xhigh", "实盘架构、事故根因、DB/并发/安全或不可逆方案使用 xhigh。")
-        return ModelRoute("gpt-5.6-sol", "high", "实盘架构、事故根因、DB/并发/安全或不可逆方案升级到 xhigh。")
-    if role == "开发":
-        if executor_tier == "mechanical":
-            return ModelRoute("gpt-5.6-luna", "high", "仅限单文件、规格和测试明确、无业务判断的一次性机械实现。")
-        if executor_tier == "bounded":
-            return ModelRoute("gpt-5.6-luna", "high", "仅限边界清楚、可独立验证的一次性执行任务；跨文件集成或范围漂移回流 Dev Lead。")
-        if executor_tier == "semantic":
-            return ModelRoute("gpt-5.6-terra", "high", "适合有限业务语义理解；跨模块整合、纠偏和提交仍由 Dev Lead 负责。")
-        if executor_tier == "high-risk":
-            return ModelRoute("gpt-5.6-sol", "xhigh", "高风险实现不得下放给廉价 executor，由 Dev Lead 亲自完成。")
-        if risk in {"critical", "extreme"}:
-            return ModelRoute("gpt-5.6-sol", "xhigh", "live exit、资金安全、PnL/fee、并发或重复失败返工由 Dev Lead 亲自处理，不交给廉价 subagent。")
-        return ModelRoute("gpt-5.6-terra", "high", "live exit、资金安全、PnL/fee、并发或重复失败返工升级到 gpt-5.6-sol + xhigh。")
-    if role == "QA":
-        if risk in {"critical", "extreme"}:
-            return ModelRoute("gpt-5.6-sol", "xhigh", "关键 PR、对抗式审查、发布门禁或生产风险需要 Sol xhigh。")
-        return ModelRoute("gpt-5.6-terra", "high", "关键 PR、对抗式审查、发布门禁或生产风险升级到 gpt-5.6-sol + xhigh。")
-    if role in {"运维", "DBA"}:
-        if risk in {"critical", "extreme"}:
-            return ModelRoute("gpt-5.6-sol", "xhigh", "真正部署、restart、rollback、生产故障、DDL、清理、恢复或数据风险需要 Sol xhigh。")
-        return ModelRoute("gpt-5.6-terra", "high", "只读采证、容量、锁或空间分析用 Terra；部署/恢复/DDL/数据风险升级到 gpt-5.6-sol + xhigh。")
-    if role in {"技能维护", "文档/交付", "知识库"}:
-        if risk == "mechanical":
-            return ModelRoute("gpt-5.6-luna", "medium", "仅限已确认范围内的索引、排版、搬运或 registry 机械同步；一旦需要判断，回到 Terra + high。")
-        return ModelRoute("gpt-5.6-terra", "high", "策略结论、收益判断、知识结构或跨角色治理使用 Terra；纯索引、排版、搬运可降级到 gpt-5.6-luna + medium。")
-    if role in CONTENT_ROLES:
-        if risk == "critical":
-            return ModelRoute("gpt-5.6-sol", "xhigh", "高风险公开定位、声明、合规或跨平台策略需要 Sol xhigh。")
-        return ModelRoute("gpt-5.6-terra", "high", "高风险公开定位、声明、合规或跨平台策略升级到 gpt-5.6-sol + xhigh。")
-    if risk == "mechanical":
-        return ModelRoute("gpt-5.6-luna", "high", "仅限单文件、测试明确、无业务语义判断的机械执行。")
-    if risk in {"critical", "extreme"}:
-        return ModelRoute("gpt-5.6-sol", "xhigh", "高风险实现、不可逆操作或最终技术判断升级到 Sol xhigh。")
-    return ModelRoute("gpt-5.6-terra", "high", "涉及高风险决策或跨角色协调时升级到 gpt-5.6-sol + xhigh。")
+def model_route(args: argparse.Namespace, controls: TaskControls) -> ModelRoute:
+    if args.executor_tier in ONE_SHOT_EXECUTOR_TIERS:
+        family = "terra" if args.executor_tier == "semantic" else "luna"
+        candidates = args.available_model or []
+        model = next((item for item in candidates if item.endswith("-" + family)), None)
+        if model:
+            return ModelRoute(model, "high", "按当前宿主支持的思考档执行，回传实际选择。")
+        if not candidates:
+            return ModelRoute(f"运行时选择可用 {family} 档，否则继承", "inherit", "派发时按当前宿主可用清单解析；无法确认时继承。")
+    return ModelRoute("inherit", "inherit", "沿用窗口选择，创建或复用窗口时省略模型与思考档覆盖。"
+                      + ("高风险由负责人亲自处理并独立复核。" if controls.loop_depth == "L3" else ""))
 
 
 def lines_or_default(values: list[str], default: str) -> str:
@@ -376,10 +343,7 @@ def effective_delegation_policy(
         or args.executor_tier == "high-risk"
     ):
         return "forbidden"
-    if (
-        args.execution_profile == "parallel"
-        or args.executor_tier in ONE_SHOT_EXECUTOR_TIERS
-    ):
+    if args.executor_tier in ONE_SHOT_EXECUTOR_TIERS:
         return "required"
     return "optional"
 
@@ -456,14 +420,8 @@ def validate_delegation_contract(
         one_shot_executor or args.execution_profile == "parallel"
     ):
         raise ValueError("delegation-policy forbidden requires owner/high-risk tier and serial execution")
-    if policy == "optional" and (
-        one_shot_executor or args.execution_profile == "parallel"
-    ):
-        raise ValueError("delegation-policy optional is only valid for a serial Dev Lead owner")
     if policy == "required" and args.executor_tier == "high-risk":
         raise ValueError("high-risk development is owner work and cannot require delegation")
-    if args.execution_profile == "parallel" and policy != "required":
-        raise ValueError("parallel execution-profile requires delegation-policy required")
 
 
 def default_forbidden(role: str, task_size: str = "medium") -> str:
@@ -512,14 +470,14 @@ def role_execution_guidance(
 """
     if policy == "required":
         return common + """- 必须派发至少一个单一、短小、边界明确且可独立验证的一次性 executor；无合格叶子任务立即回流。
-- 路由：mechanical/bounded = gpt-5.6-luna + high；semantic = gpt-5.6-terra + high。
-- 生成任务卡不等于已派发；创建 subagent 时必须显式传入 model/thinking，替代时回传实际模型和原因。
+- 路由：从当前可用清单选 mechanical/bounded 的 Luna 档或 semantic 的 Terra 档；无法确认时继承。
+- 生成任务卡不等于已派发；仅在宿主允许且获授权时显式传入 model/thinking，替代时回传实际模型和原因。
 - 任务卡带基线、白名单、禁止范围、验收、预期结果和 STOP；Dev Lead 负责整合、复验、提交。
 - 耗时长本身不是派发或并行理由。
 """
-    return common + """- Dev Lead 可自行判断是否派发；仅可下放单一、短小、边界明确且可独立验证的叶子任务，未派发回传原因。
-- 路由：mechanical/bounded = gpt-5.6-luna + high；semantic = gpt-5.6-terra + high。
-- 生成任务卡不等于已派发；创建 subagent 时显式传入 model/thinking，替代时回传实际模型和原因。
+    return common + """- Dev Lead 可自行判断是否派发，遵守用户与宿主授权。优先考虑独立验收、上下文隔离与并行收益，可自行完成。仅可下放单一、短小、边界明确且可独立验证的叶子任务。
+- 路由：从当前可用清单选 mechanical/bounded 的 Luna 档或 semantic 的 Terra 档；无法确认时继承。
+- 生成任务卡不等于已派发；仅在宿主允许且获授权时显式传入 model/thinking，替代时回传实际模型和原因。
 - 任务卡带基线、白名单、禁止范围、验收和 STOP；Dev Lead 负责整合、复验、提交。
 - 耗时长只触发任务卡、检查点、提交或压缩交接，不自动触发 subagent；live/资金/并发/账本、PnL/fee 不得下放。
 """
@@ -531,7 +489,7 @@ def executor_usage_guidance(role: str, args: argparse.Namespace) -> str:
     policy = args.delegation_effective_policy
     return f"""执行器使用回传（开发必填）：
 - delegation-policy：{policy}
-- 回传：是否派发、实际 model/thinking、任务卡/证据、重试/返工、Dev Lead 复验；optional 未派发写原因，forbidden 写“策略禁止”。
+- 回传：是否派发、实际 model/thinking、任务卡/证据、重试/返工、Dev Lead 复验；发生派发或返工时填实际证据。
 """
 
 
@@ -551,8 +509,11 @@ def execution_profile_guidance(role: str, args: argparse.Namespace) -> str:
 - worker-count：1
 - {detail}
 """
+    choice = ("可自行完成，worker-count 为可选并行计划。实际派发时逐项验证互斥范围和独立验收。"
+              if args.delegation_effective_policy == "optional" else "按明确委派要求执行，缺少合格任务时回报。")
     return f"""执行拓扑：
 - execution-profile：parallel
+- {choice}
 - worker-count：{args.worker_count}
 - 范围互斥证据：{args.disjoint_scope}
 - 独立验证证据：{args.independent_validation}
@@ -602,7 +563,7 @@ def selected_model_route(
             "high",
             "仅用于短小、文本型、范围明确且可独立验证的一次性编码任务；不可用、排队或范围增长时回退稳定路由。",
         )
-    return model_route(role, controls.risk, args.executor_tier)
+    return model_route(args, controls)
 
 
 def spark_opportunity_guidance(
@@ -610,7 +571,7 @@ def spark_opportunity_guidance(
 ) -> str:
     if role != "开发" or not args.prefer_spark:
         return ""
-    fallback = model_route(role, controls.risk, args.executor_tier)
+    fallback = model_route(args, controls)
     selection = (
         "使用 Spark 独立额度"
         if args.spark_available
@@ -628,14 +589,11 @@ def ui_preview_route_guidance(role: str, args: argparse.Namespace) -> str:
     if role != "UI/PPT":
         return ""
     if args.task_size == "tiny":
-        reference_budget = "tiny：不做外部灵感搜索，复用项目现有组件、Token 和相邻页面，只验证受影响视口。"
-        switch_budget = "tiny 不做外部换源，只修正项目内模式。"
-    elif args.task_size == "small":
-        reference_budget = "small：项目内没有可用模式时最多补 1 份外部参考。"
-        switch_budget = "small 最多换源 1 轮。"
-    else:
-        reference_budget = "medium+：最多 3 份参考，且职责互斥：布局、配色/字体、组件/动效各 1 份。"
-        switch_budget = "medium+ 默认最多换源 2 轮。"
+        return "UI 局部修复：在反馈视口复现、修复并重验；影响共享布局或断点时按 $ui-implementation-workflow 扩展到三档。\n"
+    if args.task_size == "small":
+        return "UI 工程闭环：按 $ui-implementation-workflow 在反馈视口复现并重验；修改共享布局、断点或整页时扩展到 1440/768/390。\n"
+    reference_budget = "medium+：最多 3 份参考，每份职责互斥。"
+    switch_budget = "medium+ 默认最多换源 2 轮。"
     return f"""UI 工程闭环（先加载 $ui-implementation-workflow）：
 - 页面分类：先在 marketing、brand、portfolio、content、auth、dashboard、list、detail、form、settings、mobile 中选一个主类型；后台/表单/数据页禁止套营销 Hero 和炫技动效。
 - 视觉方向：仅 marketing、brand、portfolio、content 且现有系统不足时读取 ui-implementation-workflow/references/visual-direction.md；design-taste-frontend 只作兼容入口，不再运行第二套 UI 流程。
@@ -684,9 +642,9 @@ def browser_automation_guidance(role: str) -> str:
     if role not in BROWSER_ROLES:
         return ""
     return """浏览器自动化路由：
-- 先加载 $browser-automation-router；公开页、localhost 和视觉验收优先应用内 Browser，需要现有登录态、Chrome tab/profile/extension 时优先原生 Chrome 插件。
-- 仅在 CI、可复现回归、trace、无人值守批处理或原生插件不可用时使用 $playwright 或平台脚本；不默认维护临时 JavaScript、cookie 导入或 profile-path 启动逻辑。
-- 原生路由最低能力门槛为 Codex Desktop 2026-06-11 发布版本且当前任务实际可见对应插件；缺失时 fail closed 到明确降级方案。
+- 浏览器或账号选择不明时加载 $browser-automation-router；公开页、localhost 和视觉验收优先应用内 Browser，需要现有登录态、Chrome tab/profile/extension 时选择获授权的 Chrome surface。
+- 仅在 CI、可复现回归、trace、无人值守批处理或所需浏览器能力不可用时使用 $playwright 或平台脚本；不默认维护临时 JavaScript、cookie 导入或 profile-path 启动逻辑。
+- 按当前工具（如 cua_repl）实际暴露的浏览器、操作和登录态判断；缺失时 fail closed 到明确降级方案。
 """
 
 
@@ -714,7 +672,7 @@ def effective_token_profile(
         return "full"
     if (
         args.task_size == "large"
-        or role == "架构"
+        or (role == "架构" and args.task_size not in {"tiny", "small"})
         or args.new_code_project
         or controls.loop_depth == "L2"
     ):
@@ -973,6 +931,41 @@ def build_prompt(args: argparse.Namespace) -> str:
     if args.executor_tier in ONE_SHOT_EXECUTOR_TIERS:
         return build_executor_prompt(args, route, controls, callback_target)
 
+    if (args.task_size in {"tiny", "small"} and profile == "compact"
+            and role in {"架构", "开发"} and controls.loop_depth in {"L0", "L1"}
+            and args.execution_profile == "serial" and args.delegation_effective_policy != "required"):
+        fields = [
+            f"【给 {role} 窗口的 compact 提示词】", "- actor-kind：small-owner",
+            f"角色：{role}；项目：{project}；方式：{args.mode}", "- profile：compact",
+            f"模型建议：\n- model：{route.model}\n- thinking：{route.thinking}",
+            task_controls_guidance(args, controls).strip(), task_dispatch_decision(role, args).strip(),
+            f"目标：{args.objective}",
+            f"本任务发起方：{callback_target}",
+        ]
+        if role == "开发":
+            fields.append(f"delegation-policy：{args.delegation_effective_policy}")
+            if args.delegation_effective_policy == "optional":
+                fields.append("仅边界清楚且可独立验证的叶子可派发；实际派发或返工时回传证据与负责人复验结果。")
+            else:
+                fields.append("负责人亲自执行，禁止派发。")
+        for label, value in (
+            ("上下文", args.context), ("请先阅读/检查", read_first),
+            ("允许修改", allowed or ["待确认；确认前只读"]), ("禁止修改", forbidden or [default_forbidden(role, args.task_size)]),
+            ("实现/工作要求", args.work_requirements), ("验证", validation or ["给出验证证据或阻塞原因"]),
+            ("候选 skill", candidate_skills), ("必选 skill", required_skills), ("可选 skill", optional_skills),
+            ("跳过 skill 及原因", skipped_skills), ("上一轮反馈", args.previous_feedback),
+            ("当前状态", args.loop_state), ("退出条件", args.exit_condition), ("复用线程", args.reuse_thread),
+            ("更新台账", args.update_ledger), ("已读取角色规范", "是" if args.read_orchestrator else None),
+            ("已读取台账", "是" if args.read_ledger else None), ("提交/PR 要求", args.commit_requirements), ("本次 override", args.override_reason),
+            ("完成后请回传", args.return_requirements), ("角色底线", args.boundary),
+        ):
+            if value:
+                fields.append(f"{label}：{', '.join(value) if isinstance(value, list) else value}")
+        if prompt_codegraph_policy(role, args) != "skip":
+            fields.append(codegraph_planning_section(role, args))
+        fields.append("闭环完成条件：更新并按项目约定提交 .codex/role-windows.md，向来源 thread 发送压缩回调，列当前状态、证据链接/文件/命令、下一回流对象；无发送工具时输出同一回调。若指定必选 skill，注明已加载并使用或来源窗口要求但未使用。")
+        return "\n".join(fields) + "\n"
+
     if profile == "compact":
         return build_compact_prompt(
             args=args,
@@ -1128,6 +1121,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--task-size", default="medium", choices=["tiny", "small", "medium", "large", "critical"], help="Task dispatch size. large promotes the effective loop to at least L2; critical promotes effective risk/loop to critical/L3.")
     parser.add_argument("--risk", default="normal", choices=["normal", "mechanical", "critical", "extreme"], help="Use mechanical only for fully scoped rote work. Critical/extreme risk promotes the effective loop to L3 and controls model/profile routing.")
     parser.add_argument("--executor-tier", default="owner", choices=["owner", "mechanical", "bounded", "semantic", "high-risk"], help="Development execution tier. bounded routes a one-shot executor to Luna; owner keeps the durable Dev Lead route.")
+    parser.add_argument("--available-model", action="append", help="Currently available worker model, in caller preference order; repeat for each eligible model.")
     parser.add_argument("--parent-risk", default="normal", choices=["normal", "critical", "extreme"], help="Parent risk for an isolated asset leaf; does not reduce this task's own --risk.")
     parser.add_argument("--leaf-kind", choices=["documentation", "test-fixture"], help="Pilot lane for non-implementation assets under a high-risk parent.")
     parser.add_argument("--leaf-safety", help="Owner-approved evidence of isolation from high-risk implementation and shared evolving state.")
@@ -1137,7 +1131,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         choices=["auto", "forbidden", "optional", "required"],
         help=(
             "Development subagent contract. auto resolves to forbidden for high-risk or explicit no-subagent work, "
-            "required for one-shot/parallel execution, and optional for an ordinary serial Dev Lead."
+            "required for assigned one-shot executors, and optional for a serial or parallel Dev Lead."
         ),
     )
     parser.add_argument("--execution-profile", default="serial", choices=["serial", "parallel"], help="Development topology. Parallel is fail-closed and requires disjoint scope plus independent validation.")

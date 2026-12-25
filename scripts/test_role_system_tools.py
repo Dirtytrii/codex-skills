@@ -98,7 +98,8 @@ def test_project_role_file_bootstrap() -> None:
         agents_text = agents.read_text(encoding="utf-8")
         ledger_text = ledger.read_text(encoding="utf-8")
         assert "BEGIN agent-role-orchestrator entry rule" in agents_text
-        assert "总控/架构/多角色/派发/回调/台账类任务必须先使用 agent-role-orchestrator" in agents_text
+        assert "普通架构分析、代码解释和单窗口实现可直接处理" in agents_text
+        assert "启用角色编排时，先读取" in agents_text
         machine_path_fragment = "\\".join(["C:", "Users"]) + "\\"
         assert machine_path_fragment not in agents_text
         assert "已安装的 agent-role-orchestrator/SKILL.md" in agents_text
@@ -1086,13 +1087,13 @@ def test_render_prompt_auto_profile_uses_task_size_and_risk() -> None:
     assert "独立门禁与失败回退（full 必填）" not in standard
     critical = render("critical")
     assert "profile：full" in critical
-    assert "model：gpt-5.6-sol" in critical
-    assert "thinking：xhigh" in critical
+    assert "model：inherit" in critical
+    assert "thinking：inherit" in critical
     assert "有效控制：risk=critical；loop=L3" in critical
     assert "独立门禁与失败回退（full 必填）" in critical
     extreme = render("medium", "--risk", "extreme")
     assert "profile：full" in extreme
-    assert "model：gpt-5.6-sol" in extreme
+    assert "model：inherit" in extreme
     assert "有效控制：risk=extreme；loop=L3" in extreme
 
     critical_risk = render("medium", "--risk", "critical")
@@ -1101,7 +1102,7 @@ def test_render_prompt_auto_profile_uses_task_size_and_risk() -> None:
 
     deep_loop = render("medium", "--loop-depth", "L3")
     assert "profile：full" in deep_loop
-    assert "model：gpt-5.6-sol" in deep_loop
+    assert "model：inherit" in deep_loop
     assert "有效控制：risk=critical；loop=L3" in deep_loop
 
     explicit = render("critical", "--profile", "compact")
@@ -1122,20 +1123,20 @@ def test_render_prompt_routes_development_lead_and_subagents() -> None:
             "架构",
         ]
     )
-    assert "model：gpt-5.6-terra" in dev.stdout
-    assert "thinking：high" in dev.stdout
+    assert "model：inherit" in dev.stdout
+    assert "thinking：inherit" in dev.stdout
     assert "开发负责人 / Dev Lead" in dev.stdout
     assert "delegation-policy：optional" in dev.stdout
     assert "Dev Lead 可自行判断是否派发" in dev.stdout
     assert "耗时长" in dev.stdout
     assert "不自动触发 subagent" in dev.stdout
-    assert "gpt-5.6-luna + high" in dev.stdout
-    assert "gpt-5.6-terra + high" in dev.stdout
+    assert "Luna 档" in dev.stdout
+    assert "Terra 档" in dev.stdout
     assert "gpt-5.4-mini" not in dev.stdout
     assert "生成任务卡不等于已派发" in dev.stdout
     assert "显式传入 model/thinking" in dev.stdout
     assert "执行器使用回传（开发必填）" in dev.stdout
-    assert "未派发写原因" in dev.stdout
+    assert "未派发写原因" not in dev.stdout
 
     bounded = run(
         [
@@ -1151,8 +1152,8 @@ def test_render_prompt_routes_development_lead_and_subagents() -> None:
             "bounded",
         ]
     )
-    assert "model：gpt-5.6-luna" in bounded.stdout
-    assert "thinking：high" in bounded.stdout
+    assert "运行时选择可用 luna 档" in bounded.stdout
+    assert "thinking：inherit" in bounded.stdout
     assert "开发执行 subagent 规则" in bounded.stdout
     assert "delegation-policy：required（已派发）" in bounded.stdout
     assert "只执行一张单一、短小、边界明确且可独立验证的任务卡" in bounded.stdout
@@ -1175,7 +1176,7 @@ def test_render_prompt_respects_forbidden_delegation_and_task_text() -> None:
             "按四笔提交完成；不派subagent",
         ]
     )
-    assert "model：gpt-5.6-sol" in forbidden.stdout
+    assert "model：inherit" in forbidden.stdout
     assert "有效控制：risk=critical；loop=L3" in forbidden.stdout
     assert "delegation-policy：forbidden" in forbidden.stdout
     assert "本任务禁止派发开发执行 subagent" in forbidden.stdout
@@ -1266,7 +1267,12 @@ def test_render_prompt_rejects_unsafe_parallel_worker_fanout() -> None:
     )
     assert "execution-profile：parallel" in accepted.stdout
     assert "worker-count：3" in accepted.stdout
-    assert "delegation-policy：required" in accepted.stdout
+    assert "delegation-policy：optional" in accepted.stdout
+    assert "可自行完成" in accepted.stdout
+    assert "必须派发至少一个" not in accepted.stdout
+    mandated = run([*accepted.args, "--delegation-policy", "required"])
+    assert "delegation-policy：required" in mandated.stdout
+    assert "必须派发至少一个" in mandated.stdout
     assert "默认串行" not in accepted.stdout
 
 
@@ -1308,7 +1314,7 @@ def test_render_prompt_uses_spark_only_for_confirmed_short_executor() -> None:
             "--prefer-spark",
         ]
     )
-    assert "model：gpt-5.6-luna" in fallback.stdout
+    assert "运行时选择可用 luna 档" in fallback.stdout
     assert "选择结果：Spark 未确认可用，回退稳定路由" in fallback.stdout
 
     rejected = run(
@@ -1384,8 +1390,8 @@ def test_render_prompt_routes_qa_default_and_critical_models() -> None:
             "架构",
         ]
     )
-    assert "model：gpt-5.6-terra" in ordinary.stdout
-    assert "thinking：high" in ordinary.stdout
+    assert "model：inherit" in ordinary.stdout
+    assert "thinking：inherit" in ordinary.stdout
 
     critical = run(
         [
@@ -1401,8 +1407,8 @@ def test_render_prompt_routes_qa_default_and_critical_models() -> None:
             "critical",
         ]
     )
-    assert "model：gpt-5.6-sol" in critical.stdout
-    assert "thinking：xhigh" in critical.stdout
+    assert "model：inherit" in critical.stdout
+    assert "thinking：inherit" in critical.stdout
     assert "技术方案（架构/CTO 处理复杂技术需求必填" not in critical.stdout
     assert "CodeGraph 状态（新本地代码项目必填" not in critical.stdout
     assert "开源/可借鉴方案扫描" not in critical.stdout
@@ -1423,8 +1429,8 @@ def test_render_prompt_extreme_cto_uses_supported_xhigh() -> None:
             "extreme",
         ]
     )
-    assert "model：gpt-5.6-sol" in extreme.stdout
-    assert "thinking：xhigh" in extreme.stdout
+    assert "model：inherit" in extreme.stdout
+    assert "thinking：inherit" in extreme.stdout
     assert "thinking：max" not in extreme.stdout
 
 
@@ -1485,8 +1491,8 @@ def test_native_browser_routing_prefers_plugins_and_keeps_deterministic_fallback
 
     assert "browser-automation-router" in readme
     assert "docs/browser-automation.md" in readme
-    assert "2026-06-11" in browser_doc
-    assert "OpenAI does not publish a stable numeric" in router
+    assert "cua_repl" in browser_doc
+    assert "cua_repl" in router
     assert "existing Chrome profile" in router
     assert "deterministic terminal or CI browser automation" in playwright
     assert "Do not load repository-maintained JavaScript snippets" in comments
@@ -1517,8 +1523,8 @@ def test_render_prompt_routes_owner_ops_dba_and_mechanical_work() -> None:
             "跨角色结果验收",
         ]
     )
-    assert "model：gpt-5.6-terra" in ceo.stdout
-    assert "thinking：high" in ceo.stdout
+    assert "model：inherit" in ceo.stdout
+    assert "thinking：inherit" in ceo.stdout
 
     cto = run(
         [
@@ -1530,8 +1536,8 @@ def test_render_prompt_routes_owner_ops_dba_and_mechanical_work() -> None:
             "实盘架构方案",
         ]
     )
-    assert "model：gpt-5.6-sol" in cto.stdout
-    assert "thinking：high" in cto.stdout
+    assert "model：inherit" in cto.stdout
+    assert "thinking：inherit" in cto.stdout
 
     ops = run(
         [
@@ -1545,8 +1551,8 @@ def test_render_prompt_routes_owner_ops_dba_and_mechanical_work() -> None:
             "critical",
         ]
     )
-    assert "model：gpt-5.6-sol" in ops.stdout
-    assert "thinking：xhigh" in ops.stdout
+    assert "model：inherit" in ops.stdout
+    assert "thinking：inherit" in ops.stdout
 
     dba = run(
         [
@@ -1558,8 +1564,8 @@ def test_render_prompt_routes_owner_ops_dba_and_mechanical_work() -> None:
             "索引空间分析",
         ]
     )
-    assert "model：gpt-5.6-terra" in dba.stdout
-    assert "thinking：high" in dba.stdout
+    assert "model：inherit" in dba.stdout
+    assert "thinking：inherit" in dba.stdout
 
     knowledge = run(
         [
@@ -1573,8 +1579,8 @@ def test_render_prompt_routes_owner_ops_dba_and_mechanical_work() -> None:
             "mechanical",
         ]
     )
-    assert "model：gpt-5.6-luna" in knowledge.stdout
-    assert "thinking：medium" in knowledge.stdout
+    assert "model：inherit" in knowledge.stdout
+    assert "thinking：inherit" in knowledge.stdout
 
 
 def test_render_prompt_includes_readonly_x_mcp_for_content_roles() -> None:
@@ -1633,7 +1639,7 @@ def test_render_prompt_includes_xhs_automation_publish_gate() -> None:
     )
     assert "$browser-automation-router" in xhs.stdout
     assert "现有登录态、Chrome tab/profile/extension" in xhs.stdout
-    assert "Codex Desktop 2026-06-11" in xhs.stdout
+    assert "cua_repl" in xhs.stdout
     assert "$xhs-automation-publisher" in xhs.stdout
     assert "脚本降级默认先用 --preview" in xhs.stdout
     assert "publish_pipeline.py 默认会自动点击发布" in xhs.stdout
@@ -1696,8 +1702,8 @@ def test_render_prompt_keeps_tiny_ui_reference_budget_compact() -> None:
             "tiny",
         ]
     )
-    assert "tiny：不做外部灵感搜索" in ui.stdout
-    assert "tiny 不做外部换源" in ui.stdout
+    assert "反馈视口" in ui.stdout
+    assert "UI implementation plan" not in ui.stdout
     assert "medium+：最多 3 份参考" not in ui.stdout
     assert "medium+ 默认最多换源 2 轮" not in ui.stdout
 
@@ -1715,7 +1721,11 @@ def test_ui_implementation_workflow_is_bounded_and_visual() -> None:
         "tiny",
         "small",
         "medium+",
-        "Do not modify code until the plan is explicit",
+        "Respect preview-only requests",
+        "obtain approval of a draft",
+        "without repeating approval",
+        "For routine changes using existing components",
+        "For substantial new designs",
         "Semantic Tokens",
         "real data and interactions",
         "$browser-automation-router",
@@ -1728,6 +1738,7 @@ def test_ui_implementation_workflow_is_bounded_and_visual() -> None:
         "Replace one role per iteration",
         "small` allows one switch round",
         "medium+` allows two switch rounds",
+        "Follow current user and project instructions for approved design preferences",
         "no inherited aesthetic preference",
         "references/visual-direction.md",
         "references/visual-review-signals.md",

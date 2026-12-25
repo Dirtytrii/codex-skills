@@ -126,9 +126,6 @@ def validate_docs(errors: list[str]) -> None:
             "预览图实现路线选择",
             "仅完成台账更新不算闭环",
             "<codex_delegation>",
-            "gpt-5.6-terra` + `high",
-            "gpt-5.6-sol` + `xhigh",
-            "gpt-5.6-luna` + `high",
             "gpt-5.3-codex-spark` + `high",
             "--delegation-policy auto|forbidden|optional|required",
             "实际模型",
@@ -138,7 +135,7 @@ def validate_docs(errors: list[str]) -> None:
             "docs/routing-token-and-evaluation.md",
             "browser-automation-router",
             "docs/browser-automation.md",
-            "2026-06-11",
+            "cua_repl",
             "ui-implementation-workflow",
             "1440/768/390",
             "动态换源",
@@ -179,10 +176,10 @@ def validate_docs(errors: list[str]) -> None:
     require_contains(
         BROWSER_AUTOMATION_DOC,
         [
-            "Support Floor",
-            "2026-06-11",
+            "Runtime capabilities",
+            "cua_repl",
             "Codex in-app Browser",
-            "Codex Chrome extension",
+            "Authorized Chrome surface",
             "Playwright",
             "Fail-Closed Checks",
         ],
@@ -240,9 +237,6 @@ def validate_docs(errors: list[str]) -> None:
             "预览图实现路线选择",
             "仅完成第 1 项不算闭环",
             "<codex_delegation>",
-            "gpt-5.6-terra` + `high",
-            "gpt-5.6-sol` + `xhigh",
-            "gpt-5.6-luna` + `high",
             "gpt-5.3-codex-spark` + `high",
             "--delegation-policy auto|forbidden|optional|required",
             "2-5 个 worker",
@@ -392,7 +386,7 @@ def validate_registry(errors: list[str]) -> None:
     if not browser_item:
         errors.append("registry missing browser-automation-router")
     else:
-        for needle in ("Browser", "Chrome", "Playwright", "2026-06-11", "fail-closed"):
+        for needle in ("Browser", "Chrome", "Playwright", "cua_repl", "fail-closed"):
             if needle not in browser_item.get("summary", ""):
                 errors.append(f"browser-automation-router summary missing: {needle}")
 
@@ -442,10 +436,7 @@ def validate_scripts(errors: list[str]) -> None:
             "browser_automation_guidance",
             "BROWSER_ROLES",
             "$browser-automation-router",
-            "Codex Desktop 2026-06-11",
-            "gpt-5.6-terra",
-            "gpt-5.6-sol",
-            "gpt-5.6-luna",
+            "cua_repl",
             "gpt-5.3-codex-spark",
             "--executor-tier",
             "--delegation-policy",
@@ -471,7 +462,7 @@ def validate_scripts(errors: list[str]) -> None:
             "1440/768/390",
             "动态换源",
             "每轮只替换对应的一份参考",
-            "tiny 不做外部换源",
+            "在反馈视口复现并重验",
             "medium+ 默认最多换源 2 轮",
             "references/visual-direction.md",
             "design-taste-frontend 只作兼容入口",
@@ -482,7 +473,7 @@ def validate_scripts(errors: list[str]) -> None:
     )
     require_contains(
         MODEL_ROUTING,
-        ["gpt-5.6-luna", "gpt-5.3-codex-spark", "gpt-5.6-terra", "gpt-5.6-sol", "Spark Opportunity Lane", "--prefer-spark --spark-available", "--delegation-policy auto|forbidden|optional|required", "--execution-profile parallel", "--disjoint-scope", "--independent-validation", "Reasoning Effort Eval Gate"],
+        ["inherit", "--available-model", "Spark Opportunity Lane", "--prefer-spark --spark-available", "--delegation-policy auto|forbidden|optional|required", "--execution-profile parallel", "--disjoint-scope", "--independent-validation"],
         errors,
     )
     require_contains(TOOL_ROUTING, ["Fail-Closed Scripts", "prepare_role_window.py", "aggregate_skill_hits.py", "Skill Ledger", "$browser-automation-router", "$playwright", "$ui-implementation-workflow"], errors)
@@ -501,7 +492,7 @@ def validate_scripts(errors: list[str]) -> None:
         ],
         errors,
     )
-    require_contains(BROWSER_ROUTER, ["Route Order", "2026-06-11", "existing Chrome profile", "Fail-Closed Capability Gate", "Write Gates"], errors)
+    require_contains(BROWSER_ROUTER, ["Route Order", "cua_repl", "existing Chrome profile", "Fail-Closed Capability Gate", "Write Gates"], errors)
     require_contains(PLAYWRIGHT_SKILL, ["deterministic CLI/CI lane", "$browser-automation-router", "Do not import cookies"], errors)
     require_contains(XHS_COMMENT_RESEARCH, ["$browser-automation-router", "Do not load repository-maintained JavaScript snippets", "Chrome plugin"], errors)
     require_contains(XHS_AUTOMATION_PUBLISHER, ["$browser-automation-router", "native Chrome surface", "deterministic Xiaohongshu batch/export fallback"], errors)

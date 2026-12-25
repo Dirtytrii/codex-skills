@@ -115,7 +115,7 @@ Load `references/planning-contract.md` only when designing or auditing this hand
 
 ## Entry Guard And Registry Rule
 
-For CEO, architecture, multi-role, dispatch, callback, or registry work:
+Use this entry guard for explicit CEO or architect role assignments, multi-role coordination, role windows, dispatch, callbacks or role registry changes. Ordinary architecture questions, code explanations and single-window implementation do not trigger orchestration.
 
 1. Read this installed skill.
 2. Read project `.codex/role-windows.md` when a project is known.
@@ -128,7 +128,7 @@ The ledger must track role, status, thread id, source window, responsibility, ne
 
 Load `references/model-routing.md` only when selecting, overriding, or auditing a model. `render_role_prompt.py` is the executable source for current defaults, executor tiers, the optional Spark lane, and escalation rules; do not copy that changing matrix into hand-written prompts.
 
-Keep the ownership invariant: `开发负责人 / Dev Lead` owns decomposition, integration, correction, final validation, and commit. `开发执行 subagent` is an in-window one-shot worker for one narrow, independently verifiable task; it is not a durable role or ledger entry. Use `--delegation-policy auto|forbidden|optional|required`: task-specific no-subagent text and critical/high-risk work resolve to `forbidden`; an ordinary serial Dev Lead resolves to `optional`; an explicit executor tier or parallel profile resolves to `required`. Long duration changes checkpointing, not delegation eligibility. Parallel workers additionally require disjoint write scope, no shared evolving state, and independent validation. Record whether delegation happened, actual model/thinking, card/evidence handle, retries, and Dev Lead revalidation. User selection and actual availability override recommendations and must be recorded.
+Keep the ownership invariant: `开发负责人 / Dev Lead` owns decomposition, integration, correction, final validation, and commit. `开发执行 subagent` is an in-window one-shot worker for one narrow, independently verifiable task; it is not a durable role or ledger entry. Use `--delegation-policy auto|forbidden|optional|required`: task-specific no-subagent text and critical/high-risk work resolve to `forbidden`; a Dev Lead defaults to `optional` even with a parallel plan. Delegate only when the host permits it and isolation or independent work justifies it. Use `required` for explicitly mandated delegation or an already assigned executor card. Long duration changes checkpointing, not delegation eligibility. Parallel workers additionally require disjoint write scope, no shared evolving state, and independent validation. When delegation or rework occurs, record the actual model, card, retries and owner revalidation. User selection and actual availability override recommendations and must be recorded.
 
 ## Token Budget Profile Rule
 
@@ -152,7 +152,7 @@ For a complex requirement, `架构` first compares credible technical routes and
 
 ### QA
 
-QA uses adversarial review: try to falsify readiness, inspect negative paths, boundary values, permissions, rollback, and regression risk. Ordinary QA uses Terra/high; critical release or production gates use Sol/xhigh. QA does not receive CTO-only planning placeholders.
+QA uses adversarial review: try to falsify readiness, inspect negative paths, boundary values, permissions, rollback, and regression risk. QA inherits the selected window model. Critical releases and production gates require independent evidence. QA does not receive CTO-only planning placeholders.
 
 ### UI Preview Implementation Route Rule
 
@@ -177,7 +177,7 @@ Completion is fail-closed for durable role windows. On completed, blocked, or de
 
 `仅完成第 1 项不算闭环`. If no sending tool exists, final output starts with `<codex_delegation>` or `压缩回调` for forwarding.
 
-Required callback shape:
+For small serial owner cards return the result, evidence and any blocker. Expanded callback shape for other cards:
 
 ```text
 压缩回调：
@@ -229,7 +229,7 @@ Read `references/role-cards.md`, then only the thematic reference required by th
 
 For projects already opted into local observation, record existing closure evidence via [local observation](../skill-system-governance/references/local-observation.md): a different registered reviewer reports acceptance; the participating owner reports rework and skill use. Keep reports separate from actual routing observations. Do not launch extra reviews, trials or agents just to populate telemetry; one-shot executors return evidence to the owner and do not write these records.
 
-Generated prompts must include:
+Expanded role prompts include:
 
 ```text
 模型建议：

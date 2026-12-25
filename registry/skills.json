@@ -54,7 +54,7 @@
       "测试",
       "QA"
     ],
-    "summary": "Codex 应用内 Browser、Chrome 登录态复用、Playwright CLI 和平台脚本之间的 fail-closed 浏览器自动化路由，含 2026-06-11 最低能力门槛"
+    "summary": "Codex 应用内 Browser、Chrome 登录态复用、Playwright CLI 和平台脚本之间的 fail-closed 浏览器自动化路由，按当前会话暴露的浏览器能力（如 cua_repl）选路"
   },
   {
     "name": "ui-implementation-workflow",

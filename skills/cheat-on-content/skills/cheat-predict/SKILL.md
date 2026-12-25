@@ -7,6 +7,8 @@ allowed-tools: Bash(*), Read, Write, Edit, Glob, Task
 
 # /cheat-predict — AI 主导的盲预测 + 用户 review
 
+在 Codex 中，使用不继承主对话的独立上下文（例如支持时指定 `fork_turns="none"`），仅传稿件与 rubric 路径及评分契约。无法确认隔离时，按下文自评降级并如实标记。历史字段 `main-claude-self` 兼容既有记录，表示主窗口自评；要区分实际宿主时另附说明。
+
 **这个工具是"作弊器"——AI 帮你做判断**。所以 cheat-predict 的核心是：
 - **Claude 自己**读稿子 + 打 7 维分 + 给 bucket + 概率分布 + 反事实场景
 - 用户 **review** 后回 "ok" 接受，或指出哪个维度 / 哪个判断不对
@@ -30,7 +32,7 @@ Confidence 派生表见 [shared-references/state-management.md](../../shared-ref
   ↓
 [Phase 1: 读 script + rubric + state + 派生 confidence]
   ↓
-[Phase 2: **委派 cheat-score-blind sub-agent**（Task tool）拿 9 维盲打 + per-dim confidence]
+[Phase 2: **委派 cheat-score-blind sub-agent**（宿主隔离执行器）拿 9 维盲打 + per-dim confidence]
   ↓
 [Phase 2.5: 主 Claude 对 blind 输出做 review — 若任意维度 |delta| ≥ 2 vs 主估，弹给用户裁定]
   ↓
@@ -137,7 +139,7 @@ Confidence 派生表见 [shared-references/state-management.md](../../shared-ref
 
 ### Phase 2: 委派 cheat-score-blind sub-agent 拿盲打分
 
-**BLIND_SCORING=on**（默认）—— 通过 Task/sub-agent tool spawn `cheat-score-blind`，让一个 context-isolated 的 sub-agent 只看 script + rubric_notes.md 给出 N 维分。
+**BLIND_SCORING=on**（默认）—— 通过宿主提供的全新空上下文启动 `cheat-score-blind`，让一个 context-isolated 的 sub-agent 只看 script + rubric_notes.md 给出 N 维分。
 
 默认执行顺序固定为：
 
@@ -147,7 +149,7 @@ Confidence 派生表见 [shared-references/state-management.md](../../shared-ref
 
 只有用户明确说“跳过盲打 / 这次不用子 agent / 直接自评”，或运行环境确实没有可用 sub-agent，才允许 `--skip-blind`。一旦走 `--skip-blind`，必须写 `BlindScored By: main-claude-self`，并更新 `last_prediction_self_scored: true`。不要把“盲打 + 主窗口对照”误记成 `--skip-blind`。
 
-详见 [cheat-score-blind/SKILL.md](../cheat-score-blind/SKILL.md) 的"主 Claude 调用契约"段。**Task prompt 必须精简**：
+详见 [cheat-score-blind/SKILL.md](../cheat-score-blind/SKILL.md) 的"主 Claude 调用契约"段。**隔离任务输入 必须精简**：
 
 ```
 Spawn cheat-score-blind sub-agent.
@@ -161,12 +163,12 @@ Task: 按 rubric_notes 当前公式给上面 script 打分。返回严格 JSON�
 不要询问用户 —— 你没有用户。
 ```
 
-**调用前自检**：把 Task prompt 串过 `grep -Ei '播放|阅读|点赞|评论数|实际|retro|复盘|实绩|w$|万$'`——命中 → 改 prompt 重发。
+**调用前自检**：把 隔离任务输入 串过 `grep -Ei '播放|阅读|点赞|评论数|实际|retro|复盘|实绩|w$|万$'`——命中 → 改 prompt 重发。
 
 **主 Claude 自己也内心估一份**（不发 sub-agent）——纯为 Phase 2.5 disagreement 检测，**不落盘**、**不替代 sub-agent 输出**。这个估值代表"如果我没用 sub-agent，我会打多少"，是 contamination 的客观指标。
 
 **沙盒 escape**：`BLIND_SCORING=off` 或 `--skip-blind` —— 主 Claude 自己打 7 维。state 立刻标 `last_prediction_self_scored: true` + `last_self_scored_at: <ISO>`，cheat-status 持续提示警告。仅用于：
-- Task tool 不可用（开发环境 / 离线）
+- 宿主无法提供不继承历史的独立上下文（开发环境 / 离线）
 - 用户主动 audit 主 Claude 的 inline 判分能力（极少数）
 
 按当前公式算 composite——**用 sub-agent 回传的 dim 分**，不用主 Claude 自估。
@@ -175,7 +177,7 @@ Task: 按 rubric_notes 当前公式给上面 script 打分。返回严格 JSON�
 
 拿到 sub-agent JSON 后，主 Claude 必做的事：
 
-1. **JSON validity check**：`python3 -c "import json; json.loads(...)"` 应能解析；不能解析 → 主 Claude 重发 Task（最多 3 次重试），仍败 → abort，向用户报告
+1. **JSON validity check**：`python3 -c "import json; json.loads(...)"` 应能解析；不能解析 → 主 Claude 重发隔离任务（最多 3 次重试），仍败 → abort，向用户报告
 2. **Contamination check**：`self_check.any_contamination_signal == true` → 警告用户"sub-agent 自报疑似 contamination"，但仍接受打分（confidence 降一档）
 3. **Refusal check**：`refusal != null` → 按 [cheat-score-blind/SKILL.md](../cheat-score-blind/SKILL.md) Phase 2 的处理表对应路径
 4. **Disagreement detection**（核心）：
@@ -460,4 +462,4 @@ bucket 押注：30-100w（中枢 50w）
 - 前置：`/cheat-init` 必须完成 + `rubric_notes.md` 存在
 - 上游可选：`/cheat-score` 反复尝试不同稿子版本
 - 下游：`/cheat-publish`（发布登记）→ `/cheat-retro`（复盘）→ 累计 ≥ MIN_SAMPLES 后 `/cheat-bump`
-- hook 依赖：`hooks/prediction-immutability.sh` 必须已安装在用户 `.claude/settings.json`，否则 immutability 仅靠 SKILL.md 自律——`cheat-status` 会持续提示
+- 预测段始终只追加版本。只有核实当前宿主已启用且验证过对应 hook，才标记为强制保护。Claude Code 的设置仅对该宿主生效。无可用拦截时核对写前旧段与写后旧段逐字一致，记录为手动核对。

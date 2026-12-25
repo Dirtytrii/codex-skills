@@ -15,53 +15,44 @@ Use this CLI lane when at least one is true:
 
 - the workflow must run in CI or without a user-owned browser session;
 - repeatability, traces, scripted assertions, or durable regression artifacts matter;
-- the native Browser/Chrome plugin is unavailable and the user accepts the fallback;
+- the requested interactive surface is unavailable and the user accepts the fallback;
 - the repository already owns Playwright tests that should be extended.
 
 Do not use this lane merely to reuse an existing Chrome login. Do not import cookies, copy a Chrome profile, or replace a supported Browser/Chrome interaction with custom JavaScript.
 
-## Prerequisite check (required)
+## Run from the installed skill
 
-Before proposing commands, check whether `npx` is available (the wrapper depends on it):
+Set the skill file variable to the absolute path of the SKILL.md you just loaded. Keep the working directory in the target project so screenshots and relative inputs resolve there.
 
-```bash
-command -v npx >/dev/null 2>&1
+PowerShell:
+
+```powershell
+Get-Command npx.cmd -ErrorAction Stop
+$pwcli = Join-Path (Split-Path -LiteralPath $skillFile) 'scripts/playwright_cli.ps1'
+& $pwcli --help
 ```
 
-If it is not available, pause and ask the user to install Node.js/npm (which provides `npx`). Provide these steps verbatim:
+Bash:
 
 ```bash
-# Verify Node/npm are installed
-node --version
-npm --version
-
-# If missing, install Node.js/npm, then:
-npm install -g @playwright/cli@latest
-playwright-cli --help
+command -v npx
+PWCLI="$(dirname "$skill_file")/scripts/playwright_cli.sh"
+bash "$PWCLI" --help
 ```
 
-Once `npx` is present, proceed with the wrapper script. A global install of `playwright-cli` is optional.
-
-## Skill path (set once)
-
-```bash
-export CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
-export PWCLI="$CODEX_HOME/skills/playwright/scripts/playwright_cli.sh"
-```
-
-User-scoped skills install under `$CODEX_HOME/skills` (default: `~/.codex/skills`).
+Use the matching wrapper for the examples below. For a PowerShell interaction use `& $pwcli snapshot`. Both honor `PLAYWRIGHT_CLI_SESSION` unless an explicit session is supplied.
 
 ## Quick start
 
 Use the wrapper script:
 
 ```bash
-"$PWCLI" open https://playwright.dev --headed
-"$PWCLI" snapshot
-"$PWCLI" click e15
-"$PWCLI" type "Playwright"
-"$PWCLI" press Enter
-"$PWCLI" screenshot
+bash "$PWCLI" open https://playwright.dev --headed
+bash "$PWCLI" snapshot
+bash "$PWCLI" click e15
+bash "$PWCLI" type "Playwright"
+bash "$PWCLI" press Enter
+bash "$PWCLI" screenshot
 ```
 
 If the user prefers a global install, this is also valid:
@@ -82,10 +73,10 @@ playwright-cli --help
 Minimal loop:
 
 ```bash
-"$PWCLI" open https://example.com
-"$PWCLI" snapshot
-"$PWCLI" click e3
-"$PWCLI" snapshot
+bash "$PWCLI" open https://example.com
+bash "$PWCLI" snapshot
+bash "$PWCLI" click e3
+bash "$PWCLI" snapshot
 ```
 
 ## When to snapshot again
@@ -104,30 +95,30 @@ Refs can go stale. When a command fails due to a missing ref, snapshot again.
 ### Form fill and submit
 
 ```bash
-"$PWCLI" open https://example.com/form
-"$PWCLI" snapshot
-"$PWCLI" fill e1 "user@example.com"
-"$PWCLI" fill e2 "password123"
-"$PWCLI" click e3
-"$PWCLI" snapshot
+bash "$PWCLI" open https://example.com/form
+bash "$PWCLI" snapshot
+bash "$PWCLI" fill e1 "user@example.com"
+bash "$PWCLI" fill e2 "password123"
+bash "$PWCLI" click e3
+bash "$PWCLI" snapshot
 ```
 
 ### Debug a UI flow with traces
 
 ```bash
-"$PWCLI" open https://example.com --headed
-"$PWCLI" tracing-start
+bash "$PWCLI" open https://example.com --headed
+bash "$PWCLI" tracing-start
 # ...interactions...
-"$PWCLI" tracing-stop
+bash "$PWCLI" tracing-stop
 ```
 
 ### Multi-tab work
 
 ```bash
-"$PWCLI" tab-new https://example.com
-"$PWCLI" tab-list
-"$PWCLI" tab-select 0
-"$PWCLI" snapshot
+bash "$PWCLI" tab-new https://example.com
+bash "$PWCLI" tab-list
+bash "$PWCLI" tab-select 0
+bash "$PWCLI" snapshot
 ```
 
 ## Wrapper script
@@ -135,7 +126,7 @@ Refs can go stale. When a command fails due to a missing ref, snapshot again.
 The wrapper script uses `npx --package @playwright/cli playwright-cli` so the CLI can run without a global install:
 
 ```bash
-"$PWCLI" --help
+bash "$PWCLI" --help
 ```
 
 Prefer the wrapper unless the repository already standardizes on a global install.

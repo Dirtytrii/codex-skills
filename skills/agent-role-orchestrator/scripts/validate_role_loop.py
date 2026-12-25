@@ -56,6 +56,8 @@ PROMPT_REQUIRED_MARKERS = [
     "规则沉淀：",
 ]
 
+SMALL_OWNER_MARKERS = ["模型建议：", "目标：", "任务控制：", "允许修改：", "禁止修改：", "验证：", "闭环完成条件：", "本任务发起方："]
+
 LEDGER_REQUIRED_HEADERS = ["角色", "状态", "thread id", "来源窗口", "当前职责", "下一步", "循环状态"]
 EXECUTOR_REQUIRED_MARKERS = ["actor-kind：executor", "模型建议：", "目标：", "基线：",
     "请先阅读/检查：", "允许修改：", "禁止修改：", "验证：", "STOP / 退出条件：", "结果回传："]
@@ -260,6 +262,14 @@ def validate_prompt(path: Path) -> CheckResult:
     is_executor = (extract_field(text, "actor-kind") == "executor"
                    or "本窗口是负责人已派发的一次性 executor" in text)
     markers = EXECUTOR_REQUIRED_MARKERS if is_executor else PROMPT_REQUIRED_MARKERS
+    small_owner = extract_field(text, "actor-kind") == "small-owner"
+    if small_owner:
+        metrics["actor_kind"] = "small-owner"
+        markers = SMALL_OWNER_MARKERS
+        if (is_executor or extract_field(text, "任务规模") not in {"tiny", "small"}
+                or extract_field(text, "profile") != "compact"
+                or not re.search(r"有效控制：risk=(normal|mechanical)；loop=L[01]\b", text)):
+            errors.append("small owner requires a low-risk compact L0/L1 handoff")
     for marker in missing_markers(text, markers):
         errors.append(f"missing prompt marker: {marker}")
 
@@ -334,7 +344,7 @@ def validate_prompt(path: Path) -> CheckResult:
         delegation_policy = raw_policy.split("（", 1)[0].strip()
         if delegation_policy not in {"forbidden", "optional", "required"}:
             errors.append("development prompt delegation-policy is missing or invalid")
-        if "执行器使用回传（开发必填）" not in text:
+        if not small_owner and "执行器使用回传（开发必填）" not in text:
             errors.append("development prompt is missing executor usage return fields")
 
         normalized = re.sub(r"\s+", "", text.lower())
@@ -355,8 +365,14 @@ def validate_prompt(path: Path) -> CheckResult:
                 errors.append("delegation-policy forbidden conflicts with parallel execution")
             if "Dev Lead 可自行判断是否派发" in text or "必须派发至少一个" in text:
                 errors.append("delegation-policy forbidden conflicts with delegation guidance")
-        if delegation_policy == "optional" and "execution-profile：parallel" in text:
-            errors.append("delegation-policy optional conflicts with parallel execution")
+        if "execution-profile：parallel" in text:
+            if extract_field(text, "worker-count") not in {"2", "3", "4", "5"}:
+                errors.append("parallel plan requires 2-5 workers")
+            for field in ("范围互斥证据", "独立验证证据"):
+                if extract_field(text, field) in {"", "待确认", "无"}:
+                    errors.append(f"parallel plan lacks {field}")
+        if delegation_policy == "optional" and "必须派发至少一个" in text:
+            errors.append("optional delegation conflicts with mandatory dispatch")
         if delegation_policy == "required" and "本任务禁止派发开发执行 subagent" in text:
             errors.append("delegation-policy required conflicts with no-subagent guidance")
 
@@ -365,7 +381,7 @@ def validate_prompt(path: Path) -> CheckResult:
     return CheckResult(str(path), errors, warnings, metrics)
 
 
-def validate_callback(path: Path, required_skills: set[str]) -> CheckResult:
+def validate_callback(path: Path, required_skills: set[str], *, small_owner: bool = False) -> CheckResult:
     errors: list[str] = []
     warnings: list[str] = []
     metrics: dict[str, object] = {}
@@ -375,7 +391,13 @@ def validate_callback(path: Path, required_skills: set[str]) -> CheckResult:
     if not (stripped_text.startswith("<codex_delegation>") or stripped_text.startswith("压缩回调")):
         errors.append("callback must start with <codex_delegation> or 压缩回调 for forwarding")
 
-    for marker in missing_markers(text, CALLBACK_REQUIRED_MARKERS):
+    markers = CALLBACK_REQUIRED_MARKERS
+    if small_owner:
+        markers = ["压缩回调：", "当前状态：", "证据链接/文件/命令：", "下一回流对象："]
+        for field in ("当前状态", "证据链接/文件/命令", "下一回流对象"):
+            if not extract_field(text, field) or extract_field(text, field) in PLACEHOLDERS:
+                errors.append(f"small owner callback requires {field}")
+    for marker in missing_markers(text, markers):
         errors.append(f"missing callback marker: {marker}")
 
     loaded = split_skill_list(extract_field(text, "已加载并使用"))
@@ -388,7 +410,7 @@ def validate_callback(path: Path, required_skills: set[str]) -> CheckResult:
     if "下一回流对象：" in text and "下一回流对象：" + "\n" in text:
         errors.append("blank 下一回流对象; use a role name or 待确认 with reason")
 
-    if "可复用优化沉淀：" not in text:
+    if not small_owner and "可复用优化沉淀：" not in text:
         errors.append("missing reusable sedimentation status")
     else:
         sediment = extract_field(text, "可复用优化沉淀")
@@ -460,14 +482,17 @@ def main(argv: list[str]) -> int:
         return 2
 
     required_skills = set(args.required_skill)
+    small_owner = False
     for kind, path in targets:
         if kind == "ledger":
             result = validate_ledger(path)
         elif kind == "prompt":
             result = validate_prompt(path)
+            small_owner = (len(args.prompt) == 1 and len(args.callback) == 1 and not result.errors
+                           and result.metrics.get("actor_kind") == "small-owner")
             required_skills.update(result.metrics.get("required_skills", []))
         else:
-            result = validate_callback(path, required_skills)
+            result = validate_callback(path, required_skills, small_owner=small_owner)
         results.append(result)
 
     if args.json:

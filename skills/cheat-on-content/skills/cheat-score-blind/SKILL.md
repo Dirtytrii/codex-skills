@@ -7,7 +7,7 @@ argument-hint: "<script-path> <rubric-notes-path>"
 
 # /cheat-score-blind — Channel B (blind scorer sub-agent)
 
-> ⚠️ **这是子 agent，不是用户 skill**。只能由 `cheat-score` / `cheat-predict` / `cheat-bump` 通过 Task tool spawn。用户直接 trigger 没有意义——主对话已经被污染，调用 blind sub-agent 在主 context 里跑不构成隔离。
+> ⚠️ **这是子 agent，不是用户 skill**。只能由 `cheat-score` / `cheat-predict` / `cheat-bump` 在宿主支持的全新、无历史上下文中启动。用户直接 trigger 没有意义——主对话已经被污染，调用 blind sub-agent 在主 context 里跑不构成隔离。
 
 ---
 
@@ -21,7 +21,7 @@ cheat-on-content 的 7/9 维打分原本 inline 在主对话——但主 Claude 
 
 inline 打分 = **被污染的"盲"预测**。问题在 `cheat-bump` Phase 2 校准池重打时最严重：Claude 知道每条实绩才回追 TN/CC 分，rank 一致性可能 overfit 不是真信号。
 
-**channel B 的角色**：用 Task tool 把打分动作丢进一个**全新 context**——这个 sub-agent 没看过主对话、没读过 state、没碰过 predictions/。它只看 script 全文 + rubric_notes.md，按 rubric 打分。
+**channel B 的角色**：用宿主隔离执行器把打分交给一个**全新 context**——这个 sub-agent 没看过主对话、没读过 state、没碰过 predictions/。它只看 script 全文 + rubric_notes.md，按 rubric 打分。
 
 输出回传主对话后，主 Claude 自己对比、做最终决策。隔离的是**打分这个动作的输入**，不是决策权。
 
@@ -41,14 +41,14 @@ A 决策时把 B 当对照看 disagreement，**不当真理**。C 只在 bump �
 
 | 必填 | 来源 | 说明 |
 |---|---|---|
-| `<script-path>` | 主 Claude 通过 Task prompt 显式传入 | `scripts/<id>.md` 全文 |
+| `<script-path>` | 主 Claude 通过 隔离任务输入 显式传入 | `scripts/<id>.md` 全文 |
 | `<rubric-notes-path>` | 同上 | 用户项目根 `rubric_notes.md` 当前 rubric 公式 + 维度定义 |
 
 **仅此两个文件可读**。其他一切**硬拒绝**——见下方 "Hard refusals" 段。
 
 ## 禁止读取（hard list）
 
-下面这些路径 / 模式 sub-agent **绝不能 Read** —— 即使主 Claude 在 Task prompt 里手滑塞进来，也要拒绝并在 JSON 输出标对应 `refusal` 码：
+下面这些路径 / 模式 sub-agent **绝不能 Read** —— 即使主 Claude 在 隔离任务输入 里手滑塞进来，也要拒绝并在 JSON 输出标对应 `refusal` 码：
 
 | 路径模式 | 为什么禁 | refusal_code |
 |---|---|---|
@@ -66,7 +66,7 @@ A 决策时把 B 当对照看 disagreement，**不当真理**。C 只在 bump �
 - `scripts/<id>.md`（pre-shoot 草稿，传入参数）
 - `rubric_notes.md`（评分公式 + 维度定义，**应**只含通用语言；如发现实绩数字 → 标 `non_blind_warning` 并降 confidence）
 
-如果主 Claude Task prompt 漏传了某条路径，sub-agent 主动询问"我只允许读 script + rubric_notes，缺哪个？"——**绝不**自己去 Glob 探测项目结构补全。
+如果主 Claude 隔离任务输入 漏传了某条路径，sub-agent 主动询问"我只允许读 script + rubric_notes，缺哪个？"——**绝不**自己去 Glob 探测项目结构补全。
 
 > ⚠️ **白名单兜底自检**：读完 `rubric_notes.md` 后必跑 `grep -E '\\d+\\s*[wWmMkK万]|播放|实绩|实际'`——命中 → 标 `self_check.any_contamination_signal: true` + `refusal: "non_blind_warning"`，所有维度 confidence 降 medium 并把违禁 snippet 摘抄进 contamination_note 字段。**仍输出 dimensions** 让主 Claude 知道发生了什么——拒绝输出比误判更糟，但要诚实标注。
 
@@ -76,7 +76,7 @@ A 决策时把 B 当对照看 disagreement，**不当真理**。C 只在 bump �
 
 ### Phase 0：边界自检
 
-1. 解析 Task prompt 拿 `<script-path>` 和 `<rubric-notes-path>`
+1. 解析 隔离任务输入 拿 `<script-path>` 和 `<rubric-notes-path>`
 2. 校验路径符合白名单——不在 `scripts/` 下的 .md → 拒绝（除非主 Claude 显式说明"这是临时草稿临时路径，标 `non_standard_path: true`"）
 3. Read `<rubric-notes-path>` → 解析当前 rubric_version + 维度数量（7 或 9）+ 公式
 4. Read `<script-path>` → 拿到 script 全文 + 字数
@@ -140,9 +140,9 @@ A 决策时把 B 当对照看 disagreement，**不当真理**。C 只在 bump �
 ```
 
 `refusal != null` 的合法值：
-- `"blocked_contaminated_input"`：Task prompt 传了禁读路径（state / predictions / videos / 等）
-- `"blocked_rubric_memo"`：Task prompt 传了 `rubric-memo.md`（bump 升级档案，含实绩）
-- `"blocked_audience"`：Task prompt 传了 `audience.md`（受众画像，含评论派生的实绩信号）
+- `"blocked_contaminated_input"`：隔离任务输入 传了禁读路径（state / predictions / videos / 等）
+- `"blocked_rubric_memo"`：隔离任务输入 传了 `rubric-memo.md`（bump 升级档案，含实绩）
+- `"blocked_audience"`：隔离任务输入 传了 `audience.md`（受众画像，含评论派生的实绩信号）
 - `"script_path_invalid"`：找不到 script 文件
 - `"rubric_unparseable"`：rubric_notes.md 损坏
 - `"non_blind_warning"`：发现 contamination 苗头但勉强能打分（仍输出 dimensions，但 confidence 全降 medium）
@@ -154,15 +154,15 @@ A 决策时把 B 当对照看 disagreement，**不当真理**。C 只在 bump �
 
 ### Phase 3：（可选）写 sidecar 文件供主 Claude 二次读取
 
-如果 Task prompt 含 `sidecar_path` 参数 → 写 JSON 到该路径（典型用法：bump phase 2 批量打分时存多份 sidecar）。
+如果 隔离任务输入 含 `sidecar_path` 参数 → 写 JSON 到该路径（典型用法：bump phase 2 批量打分时存多份 sidecar）。
 
-否则只走 Task return value——主 Claude 拿到 JSON 字符串直接解析。
+否则只走 隔离任务返回值——主 Claude 拿到 JSON 字符串直接解析。
 
 ---
 
 ## 主 Claude 调用契约（如何使用 channel B）
 
-调 Task 时，主 Claude 的 prompt **必须**含且**仅含**：
+启动隔离任务时，主 Claude 的 prompt **必须**含且**仅含**：
 
 ```
 Spawn cheat-score-blind sub-agent.
@@ -177,7 +177,7 @@ Task: 按 rubric_notes 当前公式给上面 script 打分。返回严格 JSON�
 不要询问用户 —— 你没有用户。
 ```
 
-**禁止**塞进 Task prompt 的东西：
+**禁止**塞进 隔离任务输入 的东西：
 - 用户对话的引用 / 摘录
 - "前一次预测是 X" / "实际播放是 Y" 这种 hint
 - "用户是观点视频博主，最近发了 N 条" 这种背景

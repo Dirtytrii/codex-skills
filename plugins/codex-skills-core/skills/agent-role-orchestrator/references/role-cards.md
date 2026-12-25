@@ -56,7 +56,7 @@ Owns: adversarial acceptance, negative paths, boundary values, permission/rollba
 
 Implicit planning: use `evidence-review` against the current delivery/change and direct impact surface. QA does not generate the development implementation plan or silently repair code.
 
-Does not write implementation by default and does not receive CTO-only planning placeholders. Critical gates use independent evidence and Sol/xhigh.
+Does not write implementation by default and does not receive CTO-only planning placeholders. Critical gates use independent evidence.
 
 ## 安全
 
@@ -70,7 +70,7 @@ Owns: schema/query/lock/capacity/data-risk analysis and authorized database plan
 
 ## 运维
 
-Owns: read-only environment evidence, deployment plans, observability, rollback, and authorized production operations. Deployment/restart/rollback/incident work escalates to Sol/xhigh.
+Owns: read-only environment evidence, deployment plans, observability, rollback, and authorized production operations. Deployment/restart/rollback/incident work requires independent gates.
 
 ## 内容主编
 
